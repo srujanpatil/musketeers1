@@ -10,6 +10,7 @@ import {
   Gauge,
   MapPin,
   Route,
+  ShieldCheck,
   Snowflake,
   Sun,
   Thermometer,
@@ -26,6 +27,7 @@ import type {
   Corridor,
   HighwayPreference,
   LoadPreset,
+  PrescriptionMode,
   SavedTrip,
   SpeedPreset,
   TripConditions,
@@ -35,6 +37,7 @@ import type {
   WeatherPreset,
 } from '../types/ev';
 import { formatDuration } from '../utils/rangeEngine';
+import { VehicleVisualizer } from './VehicleVisualizer';
 
 interface SidebarProps {
   vehicles: Vehicle[];
@@ -43,6 +46,7 @@ interface SidebarProps {
   originId: string;
   destinationId: string;
   highwayPreference: HighwayPreference;
+  prescriptionMode: PrescriptionMode;
   conditions: TripConditions;
   plan: TripPlan;
   savedTrips: SavedTrip[];
@@ -53,6 +57,8 @@ interface SidebarProps {
   onSelectDestination: (nodeId: string) => void;
   onReverseRoute: () => void;
   onSelectHighwayPreference: (pref: HighwayPreference) => void;
+  onSelectPrescriptionMode: (mode: PrescriptionMode) => void;
+  onFocusStation: (stationId: string) => void;
   onSelectQuickCorridor: (originId: string, destinationId: string) => void;
   onUpdateConditions: (patch: Partial<TripConditions>) => void;
   onLoadSavedTrip: (trip: SavedTrip) => void;
@@ -66,6 +72,7 @@ export function Sidebar({
   originId,
   destinationId,
   highwayPreference,
+  prescriptionMode,
   conditions,
   plan,
   savedTrips,
@@ -76,6 +83,8 @@ export function Sidebar({
   onSelectDestination,
   onReverseRoute,
   onSelectHighwayPreference,
+  onSelectPrescriptionMode,
+  onFocusStation,
   onSelectQuickCorridor,
   onUpdateConditions,
   onLoadSavedTrip,
@@ -140,19 +149,29 @@ export function Sidebar({
   ];
 
   const content = (
-    <div className="flex flex-col h-full bg-[#0C1219] border-r border-[#1F2A37] overflow-y-auto">
+    <div className="flex flex-col h-full bg-[#080A0D] border-r border-white/[0.08] overflow-y-auto">
       {/* Mobile header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-[#1F2A37] lg:hidden">
-        <span className="text-sm font-semibold text-[#E6EDF5]">Trip Controls</span>
+      <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.07] lg:hidden">
+        <span className="font-display text-sm font-semibold text-[#F5F7FA]">Trip Controls</span>
         <button
           type="button"
           onClick={onCloseMobile}
-          className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#111820] text-[#9FB0C4] hover:text-[#E6EDF5]"
+          className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/[0.05] text-[#9AA3B2] hover:text-[#F5F7FA]"
           aria-label="Close trip controls"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
+
+      {/* Tesla-inspired Live Vehicle & Battery Telemetry Pod */}
+      <VehicleVisualizer
+        vehicle={selectedVehicle}
+        startSocPct={conditions.startSocPct}
+        usableRangeKm={plan.range.usableRangeAtStartKm}
+        realFullRangeKm={plan.range.adjustedFullRangeKm}
+        arrivalBufferPct={conditions.arrivalBufferPct}
+        stabilityStatus={plan.stability.status}
+      />
 
       <div className="p-4 space-y-5">
         {/* Any-to-Any Bidirectional NH & SH Route Builder */}
@@ -226,7 +245,7 @@ export function Sidebar({
           </div>
 
           {/* Highway Preference Toggle: All / NH Priority / SH Preferred */}
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[#111820] border border-[#1F2A37]">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-white/[0.035] border border-white/[0.08]">
             {(
               [
                 { value: 'all', label: 'All Roads' },
@@ -241,9 +260,9 @@ export function Sidebar({
                 className={`py-1.5 px-1.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   highwayPreference === opt.value
                     ? opt.value === 'sh'
-                      ? 'bg-[#F59E0B] text-[#090D12] font-semibold'
-                      : 'bg-[#10F5A0] text-[#090D12] font-semibold'
-                    : 'text-[#8B9DB3] hover:text-[#E6EDF5]'
+                      ? 'bg-[#F59E0B] text-[#050608] font-semibold'
+                      : 'bg-[#F5F7FA] text-[#050608] font-semibold'
+                    : 'text-[#8E96A4] hover:text-[#F5F7FA]'
                 }`}
               >
                 {opt.label}
@@ -374,8 +393,8 @@ export function Sidebar({
             </span>
           </div>
 
-          {/* Category filter pills */}
-          <div className="flex flex-wrap gap-1 p-1 rounded-lg bg-[#111820] border border-[#1F2A37]">
+          {/* Category filter tabs */}
+          <div className="flex flex-wrap gap-1 p-1 rounded-lg bg-white/[0.035] border border-white/[0.08]">
             {(
               [
                 { id: 'all', label: 'All' },
@@ -399,8 +418,8 @@ export function Sidebar({
                 }}
                 className={`px-2 py-1 rounded text-[10px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   vehicleCatFilter === tab.id
-                    ? 'bg-[#10F5A0] text-[#090D12] font-semibold'
-                    : 'text-[#8B9DB3] hover:text-[#E6EDF5]'
+                    ? 'bg-[#F5F7FA] text-[#050608] font-semibold'
+                    : 'text-[#8E96A4] hover:text-[#F5F7FA]'
                 }`}
               >
                 {tab.label}
@@ -503,7 +522,7 @@ export function Sidebar({
               <Gauge className="w-3.5 h-3.5 text-[#10F5A0]" />
               Driving Pace
             </div>
-            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-[#111820] border border-[#1F2A37]">
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-white/[0.035] border border-white/[0.08]">
               {speedOptions.map((opt) => (
                 <button
                   key={opt.value}
@@ -511,14 +530,14 @@ export function Sidebar({
                   onClick={() => onUpdateConditions({ speed: opt.value })}
                   className={`py-1.5 px-2 rounded-md text-center transition-colors cursor-pointer ${
                     conditions.speed === opt.value
-                      ? 'bg-[#10F5A0] text-[#090D12] font-semibold'
-                      : 'text-[#9FB0C4] hover:text-[#E6EDF5]'
+                      ? 'bg-[#F5F7FA] text-[#050608] font-semibold'
+                      : 'text-[#9AA3B2] hover:text-[#F5F7FA]'
                   }`}
                 >
                   <div className="text-xs leading-tight whitespace-nowrap">{opt.label}</div>
                   <div
                     className={`text-[10px] font-mono tabular-nums leading-tight ${
-                      conditions.speed === opt.value ? 'text-[#090D12]/80' : 'text-[#6B7C91]'
+                      conditions.speed === opt.value ? 'text-[#050608]/75' : 'text-[#667080]'
                     }`}
                   >
                     {opt.sub}
@@ -613,6 +632,141 @@ export function Sidebar({
         </section>
 
         <div className="border-t border-[#1F2A37]" />
+
+        {/* Vehicle Stability Check & Smart Station Prescription */}
+        <section className="rounded-xl bg-[#111820] border border-[#1F2A37] p-3.5 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#E6EDF5]">
+                <ShieldCheck
+                  className={`w-3.5 h-3.5 ${
+                    plan.stability.status === 'stable'
+                      ? 'text-[#10F5A0]'
+                      : plan.stability.status === 'caution'
+                      ? 'text-[#F59E0B]'
+                      : 'text-[#F43F5E]'
+                  }`}
+                />
+                Vehicle Stability Check
+              </div>
+              <div className="text-[11px] text-[#8B9DB3] mt-0.5 leading-snug">
+                {plan.stability.summary}
+              </div>
+            </div>
+            <div className="text-right shrink-0">
+              <div
+                className={`font-mono text-base font-bold tabular-nums leading-none ${
+                  plan.stability.status === 'stable'
+                    ? 'text-[#10F5A0]'
+                    : plan.stability.status === 'caution'
+                    ? 'text-[#F59E0B]'
+                    : 'text-[#F43F5E]'
+                }`}
+              >
+                {plan.stability.score}%
+              </div>
+              <div className="text-[10px] font-medium text-[#7E90A6] mt-0.5">
+                {plan.stability.label}
+              </div>
+            </div>
+          </div>
+
+          {/* Stability progress bar */}
+          <div className="h-1.5 w-full rounded-full bg-[#1F2A37] overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-200 ${
+                plan.stability.status === 'stable'
+                  ? 'bg-[#10F5A0]'
+                  : plan.stability.status === 'caution'
+                  ? 'bg-[#F59E0B]'
+                  : 'bg-[#F43F5E]'
+              }`}
+              style={{ width: `${plan.stability.score}%` }}
+            />
+          </div>
+
+          {/* Factor rows */}
+          <div className="space-y-1.5 pt-1 border-t border-[#1F2A37]">
+            {plan.stability.factors.map((fac) => (
+              <div key={fac.id} className="flex items-center justify-between text-[11px] gap-2">
+                <div className="min-w-0 truncate">
+                  <span className="text-[#CBD5E1]">{fac.label}</span>
+                  <span className="text-[#6B7C91] ml-1">· {fac.detail}</span>
+                </div>
+                <span
+                  className={`font-mono tabular-nums shrink-0 ${
+                    fac.status === 'good'
+                      ? 'text-[#10F5A0]'
+                      : fac.status === 'caution'
+                      ? 'text-[#F59E0B]'
+                      : 'text-[#F43F5E]'
+                  }`}
+                >
+                  {fac.scoreDelta === 0 ? 'OK' : `${fac.scoreDelta}`}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {/* Prescription mode switcher */}
+          <div className="pt-2 border-t border-[#1F2A37] space-y-2">
+            <div className="text-[11px] font-semibold text-[#CBD5E1]">
+              Station Prescription Priority
+            </div>
+            <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[#050608] border border-white/[0.08]">
+              {(
+                [
+                  { id: 'balanced', label: 'Smart' },
+                  { id: 'least_crowd', label: 'Least Crowd' },
+                  { id: 'stability_first', label: 'Stability' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => onSelectPrescriptionMode(m.id)}
+                  className={`py-1 px-1 rounded text-[10px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    prescriptionMode === m.id
+                      ? 'bg-[#F5F7FA] text-[#050608] font-semibold'
+                      : 'text-[#8E96A4] hover:text-[#F5F7FA]'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            {plan.prescribed ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onFocusStation(plan.prescribed!.station.id);
+                  onCloseMobile();
+                }}
+                className="w-full text-left rounded-lg bg-[#0C1219] border border-[#10F5A0]/40 hover:border-[#10F5A0] p-2.5 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2 text-[10px]">
+                  <span className="font-semibold text-[#10F5A0]">Prescribed Station</span>
+                  <span className="font-mono text-[#CBD5E1] tabular-nums">
+                    {plan.prescribed.estimatedPeoplePresent} ppl · Arrive{' '}
+                    {Math.round(plan.prescribed.arriveSocPct)}%
+                  </span>
+                </div>
+                <div className="text-xs font-semibold text-[#E6EDF5] mt-1 leading-snug">
+                  {plan.prescribed.station.name}
+                </div>
+                <div className="text-[11px] text-[#9FB0C4] mt-0.5 leading-snug">
+                  {plan.prescribed.reason}
+                </div>
+              </button>
+            ) : (
+              <div className="rounded-lg bg-[#261118] border border-[#F43F5E]/40 p-2.5 text-[11px] text-[#FECDD3]">
+                No compatible open charger within safe battery reach. Raise starting SoC or switch
+                to Eco pace.
+              </div>
+            )}
+          </div>
+        </section>
 
         {/* Transparent Real-World Range Calculator */}
         <section className="rounded-xl bg-[#111820] border border-[#1F2A37] overflow-hidden">

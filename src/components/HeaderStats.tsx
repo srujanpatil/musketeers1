@@ -3,12 +3,10 @@ import {
   BookmarkPlus,
   Menu,
   RotateCcw,
-  ShieldAlert,
-  ShieldCheck,
-  Zap,
 } from 'lucide-react';
 import type { Corridor, TripPlan } from '../types/ev';
 import { formatDuration } from '../utils/rangeEngine';
+import { VoltCrest } from './VoltCrest';
 
 interface HeaderStatsProps {
   corridor: Corridor;
@@ -31,42 +29,48 @@ export function HeaderStats({
   onSaveTrip,
   onToggleSidebar,
 }: HeaderStatsProps) {
-  const confidenceColor =
-    plan.confidenceScore >= 85
-      ? 'text-[#10F5A0]'
-      : plan.confidenceScore >= 60
-      ? 'text-[#F59E0B]'
-      : 'text-[#F43F5E]';
-
   const fuelLabel =
     vehicleCategory === 'bus' || vehicleCategory === 'truck'
-      ? 'vs. diesel equivalent'
-      : 'vs. petrol equivalent';
+      ? 'vs. diesel'
+      : 'vs. petrol';
+
+  const stabilityColor =
+    plan.stability.status === 'stable'
+      ? 'text-[#10F5A0]'
+      : plan.stability.status === 'caution'
+      ? 'text-[#F59E0B]'
+      : 'text-[#F43F5E]';
 
   const kpis = [
     {
       label: 'Real Range',
       value: `${plan.range.adjustedFullRangeKm} km`,
-      sub: `from ${plan.range.usableRangeAtStartKm} km now`,
-      accent: 'text-[#E6EDF5]',
+      sub: `${plan.range.usableRangeAtStartKm} km available`,
+      accent: 'text-[#F5F7FA]',
+    },
+    {
+      label: 'Stability',
+      value: `${plan.stability.score}%`,
+      sub: plan.stability.label,
+      accent: stabilityColor,
     },
     {
       label: 'Trip Time',
       value: formatDuration(plan.totalMinutes),
-      sub: `${formatDuration(plan.driveMinutes)} drive · ${plan.chargeMinutes + plan.waitMinutes}m charge`,
-      accent: 'text-[#E6EDF5]',
+      sub: `${formatDuration(plan.driveMinutes)} drive · ${plan.chargeMinutes + plan.waitMinutes}m chg`,
+      accent: 'text-[#F5F7FA]',
     },
     {
       label: 'Stops',
       value: `${plan.stops.length}`,
       sub: plan.stops.length === 0 ? 'Direct arrival' : `${plan.totalDistanceKm} km total`,
-      accent: plan.status === 'insufficient_range' ? 'text-[#F43F5E]' : 'text-[#E6EDF5]',
+      accent: plan.status === 'insufficient_range' ? 'text-[#F43F5E]' : 'text-[#F5F7FA]',
     },
     {
       label: 'Est. Cost',
       value: `₹${plan.totalCostInr.toLocaleString('en-IN')}`,
-      sub: `${plan.totalEnergyKwh} kWh trip energy`,
-      accent: 'text-[#E6EDF5]',
+      sub: `${plan.totalEnergyKwh} kWh energy`,
+      accent: 'text-[#F5F7FA]',
     },
     {
       label: 'CO₂ Saved',
@@ -74,57 +78,39 @@ export function HeaderStats({
       sub: fuelLabel,
       accent: 'text-[#10F5A0]',
     },
-    {
-      label: 'Confidence',
-      value: `${plan.confidenceScore}%`,
-      sub:
-        plan.status === 'rerouted'
-          ? 'Rerouted safely'
-          : plan.status === 'insufficient_range'
-          ? 'Low range alert'
-          : plan.status === 'no_compatible_chargers'
-          ? 'No plug match'
-          : 'All stops backed up',
-      accent: confidenceColor,
-      icon: plan.confidenceScore >= 60 ? ShieldCheck : ShieldAlert,
-    },
   ];
 
   return (
-    <header className="shrink-0 bg-[#090D12] border-b border-[#1F2A37]">
-      {/* Row 1: Single-line Brand / Context / Primary Actions */}
-      <div className="flex items-center justify-between gap-3 px-4 lg:px-5 h-14">
-        <div className="flex items-center gap-3 min-w-0">
+    <header className="shrink-0 bg-[#050608]/95 backdrop-blur-xl border-b border-white/[0.08]">
+      {/* Row 1: Minimalist Automotive Top Bar */}
+      <div className="flex items-center justify-between gap-2 px-2.5 sm:px-4 lg:px-5 h-13 sm:h-14">
+        <div className="flex items-center gap-2 sm:gap-3.5 min-w-0">
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#1F2A37] bg-[#111820] text-[#E6EDF5] hover:border-[#2E3E52] transition-colors shrink-0"
+            className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-white/[0.1] bg-white/[0.04] text-[#F5F7FA] hover:bg-white/[0.09] transition-colors shrink-0"
             aria-label="Toggle trip controls"
           >
             <Menu className="w-4 h-4" />
           </button>
 
           <div className="flex items-center gap-2 shrink-0">
-            <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[#10F5A0] text-[#090D12]">
-              <Zap className="w-4 h-4 fill-current" />
-            </span>
-            <span className="text-lg font-bold tracking-tight text-[#E6EDF5] whitespace-nowrap">
+            <VoltCrest className="w-6 h-6" />
+            <span className="font-display text-base sm:text-lg font-medium tracking-[0.06em] text-[#F5F7FA] whitespace-nowrap">
               VoltRoute
             </span>
           </div>
 
-          <span className="hidden sm:inline text-[#324155]" aria-hidden="true">
-            |
-          </span>
+          <span className="hidden sm:inline h-4 w-[1px] bg-white/[0.12]" aria-hidden="true" />
           <div className="hidden sm:flex items-center gap-2 min-w-0">
-            <span className="text-sm text-[#E6EDF5] font-medium truncate whitespace-nowrap">
+            <span className="text-[13px] text-[#E5E9F0] font-medium truncate whitespace-nowrap">
               {corridor.origin} → {corridor.destination}
             </span>
-            <span className="text-[#475569]" aria-hidden="true">
+            <span className="text-[#4B5563]" aria-hidden="true">
               ·
             </span>
             <span
-              className={`font-mono text-xs whitespace-nowrap shrink-0 ${
+              className={`font-mono text-[11px] whitespace-nowrap shrink-0 ${
                 corridor.highwayType === 'SH'
                   ? 'text-[#F59E0B]'
                   : corridor.highwayType === 'MIXED'
@@ -135,17 +121,15 @@ export function HeaderStats({
               {corridor.highway}
             </span>
           </div>
-          <span className="hidden xl:inline-flex items-center text-[11px] font-medium text-[#9FB0C4] bg-[#111820] border border-[#1F2A37] rounded-md px-2 py-0.5 whitespace-nowrap shrink-0">
-            All NH &amp; SH · Simulated Telemetry
-          </span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={onReverseRoute}
             title="Reverse trip direction"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#111820] text-[#E6EDF5] border border-[#1F2A37] hover:border-[#10F5A0]/50 hover:text-[#10F5A0] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            aria-label="Reverse route direction"
+            className="inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.04] text-[#D8DEE8] border border-white/[0.09] hover:bg-white/[0.1] hover:text-[#F5F7FA] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <ArrowLeftRight className="w-3.5 h-3.5" />
             <span className="hidden md:inline">Reverse</span>
@@ -155,49 +139,50 @@ export function HeaderStats({
             <button
               type="button"
               onClick={onResetSimulation}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#F43F5E]/15 text-[#F43F5E] border border-[#F43F5E]/35 hover:bg-[#F43F5E]/25 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              aria-label="Reset outage simulation"
+              className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium bg-[#F43F5E]/15 text-[#F43F5E] border border-[#F43F5E]/35 hover:bg-[#F43F5E]/25 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Reset</span>
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+              <span>Reset</span>
             </button>
           )}
           <button
             type="button"
             onClick={onSaveTrip}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#10F5A0] text-[#090D12] hover:bg-[#2CF7AD] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            aria-label="Save trip"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#F5F7FA] text-[#050608] hover:bg-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <BookmarkPlus className="w-3.5 h-3.5" />
+            <BookmarkPlus className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden">Save</span>
             <span className="hidden sm:inline">Save Trip</span>
           </button>
         </div>
       </div>
 
-      {/* Row 2: Live KPI Strip */}
-      <div className="grid grid-cols-3 md:grid-cols-6 border-t border-[#1F2A37] bg-[#0D131A]">
-        {kpis.map((kpi, idx) => {
-          const Icon = kpi.icon;
-          return (
-            <div
-              key={kpi.label}
-              className={`px-3 lg:px-4 py-2 ${
-                idx < kpis.length - 1 ? 'border-r border-[#1F2A37]' : ''
-              } ${idx >= 3 ? 'border-t md:border-t-0 border-[#1F2A37]' : ''}`}
-            >
-              <div className="text-[11px] font-medium text-[#7E90A6] whitespace-nowrap truncate">
-                {kpi.label}
-              </div>
-              <div
-                className={`mt-0.5 flex items-center gap-1 font-mono text-sm lg:text-[15px] font-semibold tabular-nums whitespace-nowrap ${kpi.accent}`}
-              >
-                {Icon && <Icon className="w-3.5 h-3.5 shrink-0" />}
-                <span>{kpi.value}</span>
-              </div>
-              <div className="hidden lg:block text-[10px] text-[#6B7C91] truncate whitespace-nowrap">
-                {kpi.sub}
-              </div>
+      {/* Row 2: Precision Automotive Instrument Strip */}
+      <div className="grid grid-cols-3 md:grid-cols-6 border-t border-white/[0.06] bg-[#080A0E]">
+        {kpis.map((kpi, idx) => (
+          <div
+            key={kpi.label}
+            className={`px-2.5 lg:px-4 py-1.5 sm:py-2 ${
+              idx < kpis.length - 1 ? 'border-r border-white/[0.06]' : ''
+            } ${idx % 3 === 2 ? 'border-r-0 md:border-r' : ''} ${
+              idx >= 3 ? 'border-t md:border-t-0 border-white/[0.06]' : ''
+            }`}
+          >
+            <div className="text-[10px] sm:text-[11px] font-medium text-[#7B8494] whitespace-nowrap truncate">
+              {kpi.label}
             </div>
-          );
-        })}
+            <div
+              className={`mt-0.5 flex items-center gap-1 font-display text-sm sm:text-[15px] lg:text-[17px] font-semibold tracking-tight tabular-nums whitespace-nowrap ${kpi.accent}`}
+            >
+              <span>{kpi.value}</span>
+            </div>
+            <div className="hidden lg:block text-[10px] text-[#5B6473] truncate whitespace-nowrap">
+              {kpi.sub}
+            </div>
+          </div>
+        ))}
       </div>
     </header>
   );

@@ -1,15 +1,16 @@
 @import "tailwindcss";
 
 @theme {
-  --color-obsidian: #090D12;
-  --color-cockpit: #111820;
-  --color-cockpit-elevated: #161F2A;
-  --color-hairline: #1F2A37;
+  --color-obsidian: #050608;
+  --color-cockpit: #0B0D11;
+  --color-cockpit-elevated: #12151B;
+  --color-hairline: #1B1F27;
   --color-volt: #10F5A0;
   --color-volt-dim: #0BC982;
   --color-caution: #F59E0B;
   --color-alert: #F43F5E;
   --color-backup: #22D3EE;
+  --font-display: "Outfit", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
@@ -19,77 +20,275 @@
   body,
   #root {
     height: 100%;
-    background-color: #090D12;
-    color: #E6EDF5;
+    background-color: #050608;
+    color: #F5F7FA;
     font-family: var(--font-sans);
   }
+}
+
+.font-display {
+  font-family: var(--font-display);
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom sleek dark scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #090D12;
-}
-::-webkit-scrollbar-thumb {
-  background: #243040;
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #334358;
+/* Precision automotive glass surface */
+.tesla-glass {
+  background: rgba(11, 13, 17, 0.84);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border-color: rgba(255, 255, 255, 0.09);
 }
 
-/* Custom range slider for EV cockpit */
+/* Subtle dark scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+/* Precision tactile slider — Tesla-style crisp white thumb */
 input[type="range"].volt-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 6px;
+  height: 4px;
   border-radius: 999px;
-  background: #1F2A37;
+  background: rgba(255, 255, 255, 0.12);
   outline: none;
 }
 input[type="range"].volt-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 999px;
-  background: #10F5A0;
-  border: 2px solid #090D12;
+  background: #F5F7FA;
+  border: 2px solid #050608;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(16, 245, 160, 0.45);
   cursor: pointer;
-  transition: transform 150ms ease;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms ease;
 }
 input[type="range"].volt-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.12);
+  transform: scale(1.14);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.6), 0 0 0 3px rgba(16, 245, 160, 0.28);
 }
 input[type="range"].volt-slider::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 999px;
-  background: #10F5A0;
-  border: 2px solid #090D12;
+  background: #F5F7FA;
+  border: 2px solid #050608;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(16, 245, 160, 0.45);
   cursor: pointer;
 }
 input[type="range"].volt-slider.caution-slider::-webkit-slider-thumb {
-  background: #F59E0B;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(245, 158, 11, 0.55);
 }
 input[type="range"].volt-slider.caution-slider::-moz-range-thumb {
-  background: #F59E0B;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(245, 158, 11, 0.55);
 }
 
-/* Leaflet dark cockpit overrides */
+/* Luxury-Automotive Startup Reveal Animations (GPU-composited) */
+@keyframes volt-crest-draw {
+  0% {
+    stroke-dashoffset: 220;
+    opacity: 0.2;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes vr-lux-bloom-in {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.75);
+  }
+  65% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.04);
+  }
+  100% {
+    opacity: 0.85;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes vr-lux-ring-outer {
+  0% {
+    stroke-dashoffset: 340;
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.9;
+  }
+}
+
+@keyframes vr-lux-ring-inner {
+  0% {
+    stroke-dashoffset: 284;
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    stroke-dashoffset: 48;
+    opacity: 0.78;
+  }
+}
+
+@keyframes vr-lux-crest-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes vr-lux-word-in {
+  0% {
+    opacity: 0;
+    transform: translateY(100%);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes vr-lux-rule-in {
+  0% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes vr-lux-fade-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes vr-lux-out {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.025);
+  }
+}
+
+@keyframes volt-cockpit-enter {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.volt-crest-stroke {
+  stroke-dasharray: 220;
+  stroke-dashoffset: 220;
+  animation: volt-crest-draw 920ms cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
+}
+
+.vr-lux-bloom {
+  opacity: 0;
+  animation: vr-lux-bloom-in 1400ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.vr-lux-fade-soft {
+  opacity: 0;
+  animation: vr-lux-fade-in 900ms ease-out 260ms forwards;
+}
+.vr-lux-ring-outer {
+  stroke-dasharray: 340;
+  stroke-dashoffset: 340;
+  animation: vr-lux-ring-outer 1250ms cubic-bezier(0.22, 1, 0.36, 1) 80ms forwards;
+}
+.vr-lux-ring-inner {
+  stroke-dasharray: 284;
+  stroke-dashoffset: 284;
+  animation: vr-lux-ring-inner 1150ms cubic-bezier(0.22, 1, 0.36, 1) 240ms forwards;
+}
+.vr-lux-crest {
+  opacity: 0;
+  animation: vr-lux-crest-in 760ms cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
+}
+.vr-lux-wordmark {
+  opacity: 0;
+  animation: vr-lux-word-in 820ms cubic-bezier(0.22, 1, 0.36, 1) 420ms forwards;
+}
+.vr-lux-rule {
+  transform-origin: center center;
+  transform: scaleX(0);
+  animation: vr-lux-rule-in 720ms cubic-bezier(0.22, 1, 0.36, 1) 640ms forwards;
+}
+.vr-lux-sub {
+  opacity: 0;
+  animation: vr-lux-fade-in 680ms ease-out 760ms forwards;
+}
+.vr-lux-exit {
+  animation: vr-lux-out 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.volt-cockpit-ready {
+  animation: volt-cockpit-enter 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Leaflet OLED cockpit overrides */
 .leaflet-container {
   width: 100%;
   height: 100%;
-  background: #090D12;
+  background: #050608;
   font-family: var(--font-sans);
   isolation: isolate;
+}
+.leaflet-container.volt-map-light {
+  background: #D8DEE6;
+}
+.leaflet-tile-pane {
+  z-index: 200 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+.leaflet-tile-container {
+  opacity: 1 !important;
+}
+.volt-dark-osm-tiles {
+  filter: invert(100%) hue-rotate(180deg) brightness(90%) contrast(92%) saturate(75%);
 }
 .leaflet-control-zoom {
   border: 1px solid #1F2A37 !important;
@@ -157,18 +356,27 @@ input[type="range"].volt-slider.caution-slider::-moz-range-thumb {
   width: 34px;
   height: 34px;
   border: 2.5px solid #E6EDF5;
+  box-shadow: 0 0 0 3px rgba(16, 245, 160, 0.24), 0 4px 16px rgba(0, 0, 0, 0.58);
 }
 .volt-pin-backup {
   width: 30px;
   height: 30px;
-  border: 2px dashed #22D3EE;
-  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.18), 0 4px 14px rgba(0, 0, 0, 0.5);
+  border: 2px solid #090D12;
+  outline: 2px dashed #22D3EE;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.2), 0 4px 14px rgba(0, 0, 0, 0.55);
 }
 .volt-pin-normal {
   width: 26px;
   height: 26px;
   border: 2px solid #090D12;
   font-size: 10px;
+}
+.volt-pin-compact {
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid #090D12;
+  font-size: 9px;
 }
 .volt-pin-selected {
   transform: scale(1.22);

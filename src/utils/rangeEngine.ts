@@ -1,16 +1,21 @@
 import type {
   ChargingStation,
   Corridor,
+  CrowdLevel,
   EffectiveStation,
   PlannedStop,
+  PrescribedStation,
+  PrescriptionMode,
   RangeEstimate,
   RangeFactorImpact,
   SoCChartPoint,
+  StabilityFactor,
   StationReport,
   StationStatus,
   TripConditions,
   TripPlan,
   Vehicle,
+  VehicleStability,
 } from '../types/ev';
 
 const SPEED_PENALTY: Record<TripConditions['speed'], number> = {
@@ -207,6 +212,12 @@ function applyReportsAndOutages(
   }
 
   const isCompatible = station.connectors.includes(vehicle.connector);
+  const { estimatedPeoplePresent, crowdLevel } = estimateStationCrowd(
+    station.totalStalls,
+    availableStalls,
+    waitMinutes,
+    status
+  );
 
   return {
     ...station,
@@ -218,7 +229,220 @@ function applyReportsAndOutages(
     maxKw,
     isCompatible,
     isSimulatedOutage,
+    estimatedPeoplePresent,
+    crowdLevel,
     recentReports: stationReports,
+  };
+}
+
+function estimateStationCrowd(
+  totalStalls: number,
+  availableStalls: number,
+  waitMinutes: number,
+  status: StationStatus
+): { estimatedPeoplePresent: number; crowdLevel: CrowdLevel } {
+  if (status === 'offline') {
+    return { estimatedPeoplePresent: 0, crowdLevel: 'crowded' };
+  }
+  const occupied = Math.max(0, totalStalls - availableStalls);
+  const queued = Math.ceil(waitMinutes / 10);
+  const estimatedPeoplePresent = occupied + queued;
+
+  if (waitMinutes === 0 && availableStalls >= 2 && occupied <= 2) {
+    return { estimatedPeoplePresent, crowdLevel: 'quiet' };
+  }
+  if (waitMinutes >= 15 || availableStalls === 0 || estimatedPeoplePresent >= 5) {
+    return { estimatedPeoplePresent, crowdLevel: 'crowded' };
+  }
+  return { estimatedPeoplePresent, crowdLevel: 'moderate' };
+}
+
+export function assessVehicleStability(
+  vehicle: Vehicle,
+  corridor: Corridor,
+  conditions: TripConditions
+): VehicleStability {
+  const factors: StabilityFactor[] = [];
+  let score = 100;
+
+  // 1. Battery SoC & Voltage Stability
+  let socPenalty = 0;
+  let socStatus: StabilityFactor['status'] = 'good';
+  let socDetail = 'Healthy voltage reserve';
+  if (conditions.startSocPct < 20) {
+    socPenalty = -26;
+    socStatus = 'critical';
+    socDetail = 'Low-SoC voltage sag risk';
+  } else if (conditions.startSocPct < 35) {
+    socPenalty = -12;
+    socStatus = 'caution';
+    socDetail = 'Reduced buffer headroom';
+  } else if (conditions.startSocPct >= 50) {
+    socDetail = `${conditions.startSocPct}% reserve · steady`;
+  }
+  score += socPenalty;
+  factors.push({
+    id: 'battery',
+    label: 'Battery Reserve',
+    status: socStatus,
+    scoreDelta: socPenalty,
+    detail: socDetail,
+  });
+
+  // 2. Weather & Traction Stability
+  let weatherPenalty = 0;
+  let weatherStatus: StabilityFactor['status'] = 'good';
+  let weatherDetail = 'Dry grip & ideal temp';
+  if (conditions.weather === 'rain') {
+    weatherPenalty =
+      vehicle.category === 'scooter' || vehicle.category === 'motorcycle' || vehicle.category === 'three_wheeler'
+        ? -22
+        : -14;
+    weatherStatus = weatherPenalty <= -20 ? 'critical' : 'caution';
+    weatherDetail = 'Wet traction & hydroplane risk';
+  } else if (conditions.weather === 'hot') {
+    weatherPenalty = -8;
+    weatherStatus = 'caution';
+    weatherDetail = 'Elevated battery thermal load';
+  }
+  score += weatherPenalty;
+  factors.push({
+    id: 'weather',
+    label: 'Traction & Thermal',
+    status: weatherStatus,
+    scoreDelta: weatherPenalty,
+    detail: weatherDetail,
+  });
+
+  // 3. Load & Center-of-Gravity Balance
+  let loadPenalty = 0;
+  let loadStatus: StabilityFactor['status'] = 'good';
+  let loadDetail = 'Balanced chassis weight';
+  if (conditions.load === 'full') {
+    loadPenalty = -12;
+    loadStatus = 'caution';
+    loadDetail = 'Heavy payload · longer braking';
+  } else if (conditions.load === 'family') {
+    loadPenalty = -4;
+    loadDetail = 'Normal multi-occupant load';
+  }
+  score += loadPenalty;
+  factors.push({
+    id: 'load',
+    label: 'Load Balance',
+    status: loadStatus,
+    scoreDelta: loadPenalty,
+    detail: loadDetail,
+  });
+
+  // 4. Speed & Terrain Grade Stability
+  const absClimb = Math.abs(corridor.avgElevationGainM);
+  let terrainPenalty = 0;
+  if (absClimb >= 900) terrainPenalty -= 12;
+  else if (absClimb >= 350) terrainPenalty -= 7;
+  if (conditions.speed === 'fast') terrainPenalty -= 10;
+  else if (conditions.speed === 'normal' && conditions.weather === 'rain') terrainPenalty -= 5;
+
+  const terrainStatus: StabilityFactor['status'] =
+    terrainPenalty <= -15 ? 'critical' : terrainPenalty <= -7 ? 'caution' : 'good';
+  const terrainDetail =
+    absClimb >= 900
+      ? `Steep ${absClimb}m ghat · ${conditions.speed} pace`
+      : conditions.speed === 'fast'
+      ? 'High-speed braking & drag load'
+      : 'Stable cruising geometry';
+  score += terrainPenalty;
+  factors.push({
+    id: 'terrain',
+    label: 'Pace & Terrain',
+    status: terrainStatus,
+    scoreDelta: terrainPenalty,
+    detail: terrainDetail,
+  });
+
+  const clamped = Math.max(18, Math.min(99, score));
+  const status: VehicleStability['status'] =
+    clamped >= 78 ? 'stable' : clamped >= 54 ? 'caution' : 'critical';
+  const label = status === 'stable' ? 'Stable' : status === 'caution' ? 'Caution' : 'Critical';
+  const summary =
+    status === 'stable'
+      ? 'Vehicle dynamics look steady — prescribing least-crowded reliable stop.'
+      : status === 'caution'
+      ? 'Moderate stability stress — favoring closer, covered, low-crowd station.'
+      : 'High stress detected — prescribing nearest safe, quiet station immediately.';
+
+  return { score: clamped, status, label, summary, factors };
+}
+
+function prescribeBestStation(
+  vehicle: Vehicle,
+  conditions: TripConditions,
+  effectiveStations: EffectiveStation[],
+  stability: VehicleStability,
+  mode: PrescriptionMode,
+  effectiveWhKm: number
+): PrescribedStation | null {
+  const kwhPerKm = effectiveWhKm / 1000;
+  const socDropForKm = (km: number) => ((km * kwhPerKm) / vehicle.batteryKwh) * 100;
+  const emergencyReachKm = ((Math.max(0, conditions.startSocPct - 5) / 100) * vehicle.batteryKwh) / kwhPerKm;
+
+  const candidates = effectiveStations.filter(
+    (s) =>
+      s.isCompatible &&
+      s.status !== 'offline' &&
+      s.kmFromOrigin + s.detourKm <= emergencyReachKm
+  );
+
+  if (candidates.length === 0) return null;
+
+  const ranked = candidates
+    .map((s) => {
+      const arriveSocPct = Math.max(
+        1,
+        Math.round((conditions.startSocPct - socDropForKm(s.kmFromOrigin + s.detourKm)) * 10) / 10
+      );
+      const crowdBonus =
+        mode === 'least_crowd'
+          ? (6 - Math.min(6, s.estimatedPeoplePresent)) * 18 - s.waitMinutes * 1.4
+          : (6 - Math.min(6, s.estimatedPeoplePresent)) * 10 - s.waitMinutes * 0.9;
+      const coveredBonus = s.amenities.includes('Covered') ? 10 : 0;
+      const stabilityUrgency =
+        stability.status === 'critical' || mode === 'stability_first'
+          ? -s.kmFromOrigin * 0.35 + coveredBonus * 1.6 + (arriveSocPct >= 25 ? 16 : 0)
+          : stability.status === 'caution'
+          ? -s.kmFromOrigin * 0.14 + coveredBonus
+          : 0;
+      const reliabilityBonus = s.reliabilityScore * 0.48;
+      const bufferBonus = arriveSocPct >= conditions.arrivalBufferPct ? 20 : -15;
+      const total = crowdBonus + stabilityUrgency + reliabilityBonus + bufferBonus;
+      return { station: s, arriveSocPct, total };
+    })
+    .sort((a, b) => b.total - a.total);
+
+  const pick = ranked[0];
+  const ppl = pick.station.estimatedPeoplePresent;
+  const crowdWord = ppl === 0 ? 'empty (0 people)' : `${ppl} ${ppl === 1 ? 'person' : 'people'} on-site`;
+  const coveredNote =
+    (conditions.weather === 'rain' || stability.status !== 'stable') &&
+    pick.station.amenities.includes('Covered')
+      ? ' · Covered bay'
+      : '';
+  const reason =
+    mode === 'least_crowd'
+      ? `Fewest people (${crowdWord}, ${pick.station.waitMinutes}m wait) · Arrive at ${Math.round(pick.arriveSocPct)}% SoC${coveredNote}`
+      : stability.status === 'critical'
+      ? `Stability alert (${stability.score}/100): nearest safe stop with ${crowdWord} · Arrive ${Math.round(pick.arriveSocPct)}% SoC${coveredNote}`
+      : stability.status === 'caution'
+      ? `Balanced for caution stability (${stability.score}/100) · ${crowdWord} · Arrive ${Math.round(pick.arriveSocPct)}% SoC${coveredNote}`
+      : `Lowest crowd (${crowdWord}) · ${pick.station.reliabilityScore} reliability · Arrive ${Math.round(pick.arriveSocPct)}% SoC`;
+
+  return {
+    station: pick.station,
+    arriveSocPct: pick.arriveSocPct,
+    estimatedPeoplePresent: ppl,
+    crowdLevel: pick.station.crowdLevel,
+    reason,
+    mode,
   };
 }
 
@@ -236,15 +460,38 @@ function estimateChargeMinutes(
   return { energyKwh: Math.round(energyKwh * 10) / 10, minutes };
 }
 
-function scoreCandidate(st: EffectiveStation, kmFromCurrent: number, maxReachKm: number): number {
+function scoreCandidate(
+  st: EffectiveStation,
+  kmFromCurrent: number,
+  maxReachKm: number,
+  mode: PrescriptionMode = 'balanced',
+  stabilityStatus: VehicleStability['status'] = 'stable'
+): number {
   const reachRatio = kmFromCurrent / Math.max(1, maxReachKm);
   const statusBonus = st.status === 'healthy' ? 24 : 6;
-  const progressBonus = reachRatio * 48;
+  const progressWeight =
+    mode === 'stability_first' || stabilityStatus === 'critical' ? 24 : mode === 'least_crowd' ? 30 : 42;
+  const progressBonus = reachRatio * progressWeight;
   const reliabilityBonus = st.reliabilityScore * 0.45;
   const powerBonus = Math.min(12, st.maxKw / 16);
-  const waitPenalty = st.waitMinutes * 0.65;
+  const crowdBonus =
+    (6 - Math.min(6, st.estimatedPeoplePresent)) * (mode === 'least_crowd' ? 9 : 4.5);
+  const coveredBonus =
+    (stabilityStatus !== 'stable' || mode === 'stability_first') && st.amenities.includes('Covered')
+      ? 10
+      : 0;
+  const waitPenalty = st.waitMinutes * (mode === 'least_crowd' ? 1.1 : 0.65);
   const detourPenalty = st.detourKm * 1.4;
-  return statusBonus + progressBonus + reliabilityBonus + powerBonus - waitPenalty - detourPenalty;
+  return (
+    statusBonus +
+    progressBonus +
+    reliabilityBonus +
+    powerBonus +
+    crowdBonus +
+    coveredBonus -
+    waitPenalty -
+    detourPenalty
+  );
 }
 
 function pickBackupFor(
@@ -261,9 +508,17 @@ function pickBackupFor(
   if (candidates.length === 0) return null;
   candidates.sort((a, b) => {
     const scoreA =
-      a.reliabilityScore + (a.status === 'healthy' ? 18 : 0) - Math.abs(a.kmFromOrigin - primary.kmFromOrigin) * 1.4 - a.detourKm * 2;
+      a.reliabilityScore +
+      (a.status === 'healthy' ? 18 : 0) +
+      (6 - Math.min(6, a.estimatedPeoplePresent)) * 3 -
+      Math.abs(a.kmFromOrigin - primary.kmFromOrigin) * 1.4 -
+      a.detourKm * 2;
     const scoreB =
-      b.reliabilityScore + (b.status === 'healthy' ? 18 : 0) - Math.abs(b.kmFromOrigin - primary.kmFromOrigin) * 1.4 - b.detourKm * 2;
+      b.reliabilityScore +
+      (b.status === 'healthy' ? 18 : 0) +
+      (6 - Math.min(6, b.estimatedPeoplePresent)) * 3 -
+      Math.abs(b.kmFromOrigin - primary.kmFromOrigin) * 1.4 -
+      b.detourKm * 2;
     return scoreB - scoreA;
   });
   return candidates[0];
@@ -274,9 +529,11 @@ export function planTrip(
   corridor: Corridor,
   conditions: TripConditions,
   simulatedOutages: string[],
-  reports: StationReport[]
+  reports: StationReport[],
+  prescriptionMode: PrescriptionMode = 'balanced'
 ): TripPlan {
   const range = calculateRangeEstimate(vehicle, corridor, conditions);
+  const stability = assessVehicleStability(vehicle, corridor, conditions);
   const effectiveStations = corridor.stations
     .map((s) => applyReportsAndOutages(s, vehicle, simulatedOutages, reports))
     .sort((a, b) => a.kmFromOrigin - b.kmFromOrigin);
@@ -413,8 +670,20 @@ export function planTrip(
 
     reachable.sort(
       (a, b) =>
-        scoreCandidate(b, b.kmFromOrigin - currentKm, Math.max(25, maxSafeDistKm)) -
-        scoreCandidate(a, a.kmFromOrigin - currentKm, Math.max(25, maxSafeDistKm))
+        scoreCandidate(
+          b,
+          b.kmFromOrigin - currentKm,
+          Math.max(25, maxSafeDistKm),
+          prescriptionMode,
+          stability.status
+        ) -
+        scoreCandidate(
+          a,
+          a.kmFromOrigin - currentKm,
+          Math.max(25, maxSafeDistKm),
+          prescriptionMode,
+          stability.status
+        )
     );
 
     const chosen = reachable[0];
@@ -506,7 +775,16 @@ export function planTrip(
     currentSoc = departSocPct;
   }
 
-  // Annotate stations with primary/backup roles for map rendering
+  const prescribed = prescribeBestStation(
+    vehicle,
+    conditions,
+    effectiveStations,
+    stability,
+    prescriptionMode,
+    range.effectiveWhKm
+  );
+
+  // Annotate stations with primary/backup/prescribed roles for map rendering
   const primaryIds = new Set(stops.map((s) => s.station.id));
   const backupMap = new Map<string, string>();
   stops.forEach((s) => {
@@ -518,6 +796,7 @@ export function planTrip(
     isPrimaryStop: primaryIds.has(st.id),
     isBackupForStopId: backupMap.get(st.id),
     isReroutedStop: stops.some((sp) => sp.station.id === st.id && sp.wasRerouted),
+    isPrescribed: prescribed?.station.id === st.id,
   }));
 
   // If no stops were needed, still verify status
@@ -566,6 +845,8 @@ export function planTrip(
     status,
     warningMessage,
     range,
+    stability,
+    prescribed,
     stops,
     stations: annotatedStations,
     chartData,

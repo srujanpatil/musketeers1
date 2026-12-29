@@ -6,6 +6,7 @@ import {
   Navigation,
   RotateCcw,
   ShieldCheck,
+  Users,
   Zap,
 } from 'lucide-react';
 import type { Corridor, ReportType, StationReport, TripPlan } from '../types/ev';
@@ -94,15 +95,15 @@ export function ItineraryList({
       {plan.stops.map((stop) => (
         <div
           key={stop.station.id}
-          className={`rounded-lg bg-[#111820] border p-3 transition-colors ${
-            stop.wasRerouted ? 'border-[#22D3EE]/55' : 'border-[#1F2A37]'
+          className={`rounded-xl bg-[#0C0F14] border p-3 transition-colors ${
+            stop.wasRerouted ? 'border-[#22D3EE]/55' : 'border-white/[0.08]'
           }`}
         >
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
                 <span className="font-mono font-semibold text-[#10F5A0]">
-                  Stop {stop.stopNumber}
+                  Primary Stop {stop.stopNumber}
                 </span>
                 <span className="text-[#324155]">·</span>
                 <span className="font-mono text-[#8B9DB3] tabular-nums">
@@ -112,6 +113,31 @@ export function ItineraryList({
                 <span className="font-mono text-[#10F5A0] tabular-nums">
                   Score {stop.station.reliabilityScore}
                 </span>
+                <span className="text-[#324155]">·</span>
+                <span
+                  className={`inline-flex items-center gap-1 font-mono tabular-nums ${
+                    stop.station.crowdLevel === 'quiet'
+                      ? 'text-[#10F5A0]'
+                      : stop.station.crowdLevel === 'moderate'
+                      ? 'text-[#F59E0B]'
+                      : 'text-[#F43F5E]'
+                  }`}
+                >
+                  <Users className="w-3 h-3" />
+                  {stop.station.estimatedPeoplePresent} ppl (
+                  {stop.station.crowdLevel === 'quiet'
+                    ? 'Quiet'
+                    : stop.station.crowdLevel === 'moderate'
+                    ? 'Busy'
+                    : 'Crowded'}
+                  )
+                </span>
+                {plan.prescribed?.station.id === stop.station.id && (
+                  <>
+                    <span className="text-[#324155]">·</span>
+                    <span className="font-semibold text-[#10F5A0]">Prescribed</span>
+                  </>
+                )}
                 {stop.wasRerouted && (
                   <>
                     <span className="text-[#324155]">·</span>
@@ -167,7 +193,7 @@ export function ItineraryList({
               >
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                 <span>
-                  Backup: <strong className="font-semibold">{stop.backup.name}</strong>
+                  Backup Fail-Safe: <strong className="font-semibold">{stop.backup.name}</strong>
                 </span>
               </button>
               <span className="font-mono text-[#8B9DB3] tabular-nums">

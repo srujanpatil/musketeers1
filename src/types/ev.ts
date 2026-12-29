@@ -135,12 +135,44 @@ export interface RangeEstimate {
   factors: RangeFactorImpact[];
 }
 
+export type CrowdLevel = 'quiet' | 'moderate' | 'crowded';
+
+export type PrescriptionMode = 'balanced' | 'least_crowd' | 'stability_first';
+
+export interface StabilityFactor {
+  id: string;
+  label: string;
+  status: 'good' | 'caution' | 'critical';
+  scoreDelta: number; // negative penalty or 0
+  detail: string;
+}
+
+export interface VehicleStability {
+  score: number; // 0-100
+  status: 'stable' | 'caution' | 'critical';
+  label: string;
+  summary: string;
+  factors: StabilityFactor[];
+}
+
+export interface PrescribedStation {
+  station: EffectiveStation;
+  arriveSocPct: number;
+  estimatedPeoplePresent: number;
+  crowdLevel: CrowdLevel;
+  reason: string;
+  mode: PrescriptionMode;
+}
+
 export interface EffectiveStation extends ChargingStation {
   isCompatible: boolean;
   isSimulatedOutage: boolean;
   isBackupForStopId?: string;
   isPrimaryStop?: boolean;
   isReroutedStop?: boolean;
+  isPrescribed?: boolean;
+  estimatedPeoplePresent: number;
+  crowdLevel: CrowdLevel;
   recentReports: StationReport[];
 }
 
@@ -183,6 +215,8 @@ export interface TripPlan {
   status: TripStatus;
   warningMessage: string | null;
   range: RangeEstimate;
+  stability: VehicleStability;
+  prescribed: PrescribedStation | null;
   stops: PlannedStop[];
   stations: EffectiveStation[];
   chartData: SoCChartPoint[];

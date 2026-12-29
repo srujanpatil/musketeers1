@@ -7,6 +7,7 @@ import {
   PlugZap,
   RotateCcw,
   ShieldCheck,
+  Users,
   Wifi,
   X,
   XCircle,
@@ -52,24 +53,30 @@ export function StationDrawer({
       : { label: 'Offline / Avoid', color: 'text-[#F43F5E]', bg: 'bg-[#F43F5E]/12 border-[#F43F5E]/35' };
 
   return (
-    <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:w-[360px] z-[600] rounded-xl bg-[#111820]/96 border border-[#263445] shadow-2xl backdrop-blur-md overflow-hidden max-h-[calc(100%-24px)] flex flex-col">
+    <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:w-[360px] z-[600] rounded-2xl bg-[#0B0D11]/94 border border-white/[0.11] shadow-[0_24px_64px_rgba(0,0,0,0.68)] backdrop-blur-2xl overflow-hidden max-h-[calc(100%-24px)] flex flex-col">
       {/* Header */}
-      <div className="px-4 pt-3.5 pb-3 border-b border-[#1F2A37] flex items-start justify-between gap-3">
+      <div className="shrink-0 px-4 pt-3.5 pb-3 border-b border-white/[0.08] flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-[11px] font-medium text-[#8B9DB3]">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-medium text-[#8B9DB3]">
             <span>{station.operator}</span>
             <span aria-hidden="true">·</span>
             <span className="font-mono tabular-nums">km {station.kmFromOrigin}</span>
+            {station.isPrescribed && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-[#10F5A0] font-semibold">Prescribed</span>
+              </>
+            )}
             {station.isPrimaryStop && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-[#10F5A0]">Primary Stop</span>
+                <span className="text-[#10F5A0] font-semibold">Primary Stop</span>
               </>
             )}
-            {station.isBackupForStopId && (
+            {station.isBackupForStopId && !station.isPrimaryStop && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-[#22D3EE]">Backup</span>
+                <span className="text-[#22D3EE] font-semibold">Backup Fail-Safe</span>
               </>
             )}
           </div>
@@ -103,7 +110,7 @@ export function StationDrawer({
       </div>
 
       {/* Scrollable body */}
-      <div className="px-4 py-3 space-y-3 overflow-y-auto">
+      <div className="flex-1 min-h-0 px-4 py-3 space-y-3 overflow-y-auto">
         {/* Core Reliability Grid */}
         <div className="grid grid-cols-3 gap-2">
           <div className="rounded-lg bg-[#0C1219] border border-[#1F2A37] p-2.5">
@@ -135,10 +142,32 @@ export function StationDrawer({
         </div>
 
         {/* Spec Strip */}
-        <div className="grid grid-cols-3 gap-2 text-xs">
+        <div className="grid grid-cols-2 gap-y-2 gap-x-2 text-xs">
           <div className="flex items-center gap-1.5 text-[#CBD5E1]">
             <Zap className="w-3.5 h-3.5 text-[#10F5A0] shrink-0" />
             <span className="font-mono tabular-nums">{station.maxKw} kW</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-[#CBD5E1]">
+            <Users
+              className={`w-3.5 h-3.5 shrink-0 ${
+                station.crowdLevel === 'quiet'
+                  ? 'text-[#10F5A0]'
+                  : station.crowdLevel === 'moderate'
+                  ? 'text-[#F59E0B]'
+                  : 'text-[#F43F5E]'
+              }`}
+            />
+            <span className="font-mono tabular-nums">
+              {station.status === 'offline'
+                ? 'Offline'
+                : `${station.estimatedPeoplePresent} ppl · ${
+                    station.crowdLevel === 'quiet'
+                      ? 'Quiet'
+                      : station.crowdLevel === 'moderate'
+                      ? 'Moderate'
+                      : 'Crowded'
+                  }`}
+            </span>
           </div>
           <div className="flex items-center gap-1.5 text-[#CBD5E1]">
             <Clock className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
@@ -204,40 +233,40 @@ export function StationDrawer({
           </span>
           <span className="font-mono tabular-nums">+{station.detourKm} km detour</span>
         </div>
+      </div>
 
-        {/* Actions */}
-        <div className="grid grid-cols-2 gap-2 pt-1">
-          <button
-            type="button"
-            onClick={() => onToggleOutage(station.id)}
-            className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-              station.isSimulatedOutage
-                ? 'bg-[#10F5A0]/15 border-[#10F5A0]/40 text-[#10F5A0] hover:bg-[#10F5A0]/25'
-                : 'bg-[#F43F5E]/14 border-[#F43F5E]/40 text-[#F43F5E] hover:bg-[#F43F5E]/24'
-            }`}
-          >
-            {station.isSimulatedOutage ? (
-              <>
-                <RotateCcw className="w-3.5 h-3.5" />
-                Restore Charger
-              </>
-            ) : (
-              <>
-                <AlertTriangle className="w-3.5 h-3.5" />
-                Simulate Outage
-              </>
-            )}
-          </button>
+      {/* Sticky Actions Footer — always visible on mobile without scrolling */}
+      <div className="shrink-0 px-3.5 sm:px-4 py-2.5 border-t border-white/[0.08] bg-[#0B0D11]/95 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => onToggleOutage(station.id)}
+          className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-[11px] sm:text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+            station.isSimulatedOutage
+              ? 'bg-[#10F5A0]/15 border-[#10F5A0]/40 text-[#10F5A0] hover:bg-[#10F5A0]/25'
+              : 'bg-[#F43F5E]/14 border-[#F43F5E]/40 text-[#F43F5E] hover:bg-[#F43F5E]/24'
+          }`}
+        >
+          {station.isSimulatedOutage ? (
+            <>
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+              Restore Charger
+            </>
+          ) : (
+            <>
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              Simulate Outage
+            </>
+          )}
+        </button>
 
-          <button
-            type="button"
-            onClick={() => onOpenReport(station)}
-            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#1A2430] border border-[#2A384A] text-[#E6EDF5] hover:border-[#10F5A0]/60 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <MessageSquarePlus className="w-3.5 h-3.5 text-[#10F5A0]" />
-            Check In / Report
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => onOpenReport(station)}
+          className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-[11px] sm:text-xs font-semibold bg-[#1A2430] border border-[#2A384A] text-[#E6EDF5] hover:border-[#10F5A0]/60 transition-colors cursor-pointer whitespace-nowrap"
+        >
+          <MessageSquarePlus className="w-3.5 h-3.5 text-[#10F5A0] shrink-0" />
+          Check In / Report
+        </button>
       </div>
     </div>
   );

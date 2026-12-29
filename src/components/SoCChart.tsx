@@ -27,8 +27,8 @@ function ChartTooltip({ active, payload }: CustomTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
   const pt = payload[0].payload;
   return (
-    <div className="rounded-lg bg-[#111820] border border-[#2A384A] px-3 py-2 shadow-xl text-xs">
-      <div className="font-semibold text-[#E6EDF5]">{pt.label}</div>
+    <div className="rounded-xl bg-[#0B0D11]/95 border border-white/[0.12] px-3 py-2 shadow-2xl backdrop-blur-xl text-xs">
+      <div className="font-display font-semibold text-[#F5F7FA]">{pt.label}</div>
       {pt.stationName && <div className="text-[11px] text-[#10F5A0] mt-0.5">{pt.stationName}</div>}
       <div className="mt-1.5 space-y-0.5 font-mono text-[11px] tabular-nums">
         <div className="flex justify-between gap-4">
@@ -114,13 +114,13 @@ export function SoCChart({ plan, arrivalBufferPct }: SoCChartProps) {
                 <stop offset="95%" stopColor={lineColor} stopOpacity={0.02} />
               </linearGradient>
             </defs>
-            <CartesianGrid stroke="#1A2430" strokeDasharray="3 3" vertical={false} />
+            <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 4" vertical={false} />
             <XAxis
               dataKey="km"
-              stroke="#6B7C91"
+              stroke="#667080"
               fontSize={11}
               tickLine={false}
-              axisLine={{ stroke: '#1F2A37' }}
+              axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
               tickFormatter={(v) => `${v} km`}
             />
             <YAxis

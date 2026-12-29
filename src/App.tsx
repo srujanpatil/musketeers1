@@ -13,6 +13,7 @@ import { ReportModal } from './components/ReportModal';
 import { RouteMap } from './components/RouteMap';
 import { Sidebar } from './components/Sidebar';
 import { SoCChart } from './components/SoCChart';
+import { StartupSplash } from './components/StartupSplash';
 import { StationDrawer } from './components/StationDrawer';
 import { CORRIDORS } from './data/corridors';
 import { NODE_MAP, buildCorridorBetweenCities } from './data/highwayNetwork';
@@ -20,6 +21,7 @@ import { VEHICLES } from './data/vehicles';
 import type {
   EffectiveStation,
   HighwayPreference,
+  PrescriptionMode,
   ReportType,
   SavedTrip,
   StationReport,
@@ -82,6 +84,7 @@ export default function App() {
   const [originId, setOriginId] = useState<string>('delhi');
   const [destinationId, setDestinationId] = useState<string>('jaipur');
   const [highwayPreference, setHighwayPreference] = useState<HighwayPreference>('all');
+  const [prescriptionMode, setPrescriptionMode] = useState<PrescriptionMode>('balanced');
   const [conditions, setConditions] = useState<TripConditions>(DEFAULT_CONDITIONS);
   const [simulatedOutages, setSimulatedOutages] = useState<string[]>([]);
   const [selectedStationId, setSelectedStationId] = useState<string | null>(null);
@@ -90,6 +93,7 @@ export default function App() {
   const [drawerTab, setDrawerTab] = useState<'itinerary' | 'chart'>('itinerary');
   const [isSidebarOpenMobile, setIsSidebarOpenMobile] = useState<boolean>(false);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [showSplash, setShowSplash] = useState<boolean>(true);
 
   const [reports, setReports] = useState<StationReport[]>(() =>
     loadFromStorage<StationReport[]>(STORAGE_REPORTS_KEY, SEEDED_REPORTS)
@@ -143,9 +147,10 @@ export default function App() {
         selectedCorridor,
         conditions,
         simulatedOutages,
-        reports
+        reports,
+        prescriptionMode
       ),
-    [selectedVehicle, selectedCorridor, conditions, simulatedOutages, reports]
+    [selectedVehicle, selectedCorridor, conditions, simulatedOutages, reports, prescriptionMode]
   );
 
   const selectedStation = useMemo(
@@ -212,17 +217,8 @@ export default function App() {
   };
 
   const handleSelectVehicle = (vehicleId: string) => {
-    const next = VEHICLES.find((v) => v.id === vehicleId);
     setSelectedVehicleId(vehicleId);
     setSelectedStationId(null);
-    if (
-      next &&
-      (next.category === 'scooter' ||
-        next.category === 'motorcycle' ||
-        next.category === 'three_wheeler')
-    ) {
-      setConditions((prev) => ({ ...prev, acOn: false }));
-    }
   };
 
   const handleUpdateConditions = (patch: Partial<TripConditions>) => {
@@ -248,7 +244,8 @@ export default function App() {
       selectedCorridor,
       conditions,
       nextOutages,
-      reports
+      reports,
+      prescriptionMode
     );
     const reroutedStop = nextPlan.stops.find((s) => s.wasRerouted);
 
@@ -352,7 +349,10 @@ export default function App() {
   };
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#090D12] text-[#E6EDF5]">
+    <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#050608] text-[#F5F7FA] relative">
+      {showSplash && <StartupSplash onComplete={() => setShowSplash(false)} />}
+
+      <div className={`h-full w-full flex flex-col min-h-0 ${!showSplash ? 'volt-cockpit-ready' : ''}`}>
       <HeaderStats
         corridor={selectedCorridor}
         plan={plan}
@@ -372,6 +372,7 @@ export default function App() {
           originId={originId}
           destinationId={destinationId}
           highwayPreference={highwayPreference}
+          prescriptionMode={prescriptionMode}
           conditions={conditions}
           plan={plan}
           savedTrips={savedTrips}
@@ -382,6 +383,8 @@ export default function App() {
           onSelectDestination={handleSelectDestination}
           onReverseRoute={handleReverseRoute}
           onSelectHighwayPreference={handleSelectHighwayPreference}
+          onSelectPrescriptionMode={setPrescriptionMode}
+          onFocusStation={(id) => setSelectedStationId(id)}
           onSelectQuickCorridor={handleSelectQuickCorridor}
           onUpdateConditions={handleUpdateConditions}
           onLoadSavedTrip={handleLoadSavedTrip}
@@ -396,6 +399,7 @@ export default function App() {
                 corridor={selectedCorridor}
                 plan={plan}
                 selectedStationId={selectedStationId}
+                isDrawerOpen={isDrawerOpen}
                 onSelectStation={(id) => setSelectedStationId(id)}
                 onQuickSetDestination={handleQuickSetDestinationFromMap}
               />
@@ -411,12 +415,14 @@ export default function App() {
               />
             )}
 
-            {/* Crisp Toast Alert */}
+            {/* Crisp Toast Alert — bottom-center on mobile so it clears top-right map controls */}
             {toast && (
               <div
                 role="status"
                 aria-live="polite"
-                className={`absolute top-3 left-1/2 -translate-x-1/2 z-[1100] max-w-[92%] sm:max-w-md rounded-xl border px-4 py-2.5 shadow-2xl backdrop-blur-md flex items-start gap-2.5 ${
+                className={`absolute left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:bottom-auto sm:top-3 sm:max-w-md z-[1100] rounded-xl border px-3.5 py-2.5 shadow-2xl backdrop-blur-md flex items-start gap-2.5 ${
+                  selectedStation ? 'top-14 sm:top-3' : 'bottom-3'
+                } ${
                   toast.tone === 'alert'
                     ? 'bg-[#2A1017]/95 border-[#F43F5E]/55 text-[#FECDD3]'
                     : toast.tone === 'caution'
@@ -441,29 +447,29 @@ export default function App() {
             )}
           </div>
 
-          {/* Collapsible Bottom Drawer: SoC Curve + Itinerary Timeline */}
+          {/* Collapsible Bottom Drawer: Energy Curve + Itinerary Timeline */}
           <section
-            className={`shrink-0 bg-[#0C1219] border-t border-[#1F2A37] flex flex-col transition-all duration-200 ${
+            className={`shrink-0 bg-[#080A0E]/96 backdrop-blur-xl border-t border-white/[0.08] flex flex-col transition-all duration-200 ${
               isDrawerOpen ? 'h-[268px] lg:h-[246px]' : 'h-10'
             }`}
           >
             {/* Drawer Handle Bar */}
-            <div className="h-10 shrink-0 px-4 flex items-center justify-between border-b border-[#1F2A37]/80">
+            <div className="h-10 shrink-0 px-4 flex items-center justify-between border-b border-white/[0.06]">
               <div className="flex items-center gap-4 min-w-0">
                 <button
                   type="button"
                   onClick={() => setIsDrawerOpen((v) => !v)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E6EDF5] hover:text-[#10F5A0] transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F5F7FA] hover:text-[#10F5A0] transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {isDrawerOpen ? (
-                    <ChevronDown className="w-4 h-4 text-[#7E90A6]" />
+                    <ChevronDown className="w-4 h-4 text-[#7B8494]" />
                   ) : (
-                    <ChevronUp className="w-4 h-4 text-[#7E90A6]" />
+                    <ChevronUp className="w-4 h-4 text-[#7B8494]" />
                   )}
-                  <span>Battery Curve &amp; Itinerary</span>
+                  <span className="font-display tracking-wide">Energy Curve &amp; Itinerary</span>
                 </button>
 
-                <span className="hidden xl:inline text-[11px] text-[#7E90A6] font-mono tabular-nums whitespace-nowrap">
+                <span className="hidden xl:inline text-[11px] text-[#7B8494] font-mono tabular-nums whitespace-nowrap">
                   Arrive {plan.finalArrivalSocPct}% · {plan.stops.length} stop
                   {plan.stops.length === 1 ? '' : 's'} · {selectedCorridor.highwayCodes.length} hwy
                   {selectedCorridor.highwayCodes.length === 1 ? '' : 's'}
@@ -473,14 +479,14 @@ export default function App() {
 
               {/* Mobile/Tablet tab switcher */}
               {isDrawerOpen && (
-                <div className="flex xl:hidden items-center gap-1 p-0.5 rounded-md bg-[#111820] border border-[#1F2A37]">
+                <div className="flex xl:hidden items-center gap-1 p-0.5 rounded-md bg-white/[0.04] border border-white/[0.08]">
                   <button
                     type="button"
                     onClick={() => setDrawerTab('itinerary')}
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer whitespace-nowrap ${
                       drawerTab === 'itinerary'
-                        ? 'bg-[#1E2B3B] text-[#E6EDF5]'
-                        : 'text-[#7E90A6]'
+                        ? 'bg-[#F5F7FA] text-[#050608] font-semibold'
+                        : 'text-[#8E96A4]'
                     }`}
                   >
                     <ListChecks className="w-3 h-3" />
@@ -491,8 +497,8 @@ export default function App() {
                     onClick={() => setDrawerTab('chart')}
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer whitespace-nowrap ${
                       drawerTab === 'chart'
-                        ? 'bg-[#1E2B3B] text-[#E6EDF5]'
-                        : 'text-[#7E90A6]'
+                        ? 'bg-[#F5F7FA] text-[#050608] font-semibold'
+                        : 'text-[#8E96A4]'
                     }`}
                   >
                     <Activity className="w-3 h-3" />
@@ -541,6 +547,7 @@ export default function App() {
           onSubmit={handleSubmitReport}
         />
       )}
+      </div>
     </div>
   );
 }

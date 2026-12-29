@@ -65,11 +65,11 @@ export function ReportModal({ station, onClose, onSubmit }: ReportModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="report-modal-title"
-        className="relative z-10 w-full max-w-md rounded-2xl bg-[#111820] border border-[#263445] shadow-2xl overflow-hidden"
+        className="relative z-10 w-full max-w-md rounded-2xl bg-[#0B0D11]/95 backdrop-blur-2xl border border-white/[0.11] shadow-[0_28px_72px_rgba(0,0,0,0.75)] overflow-hidden"
       >
-        <div className="px-5 py-4 border-b border-[#1F2A37] flex items-start justify-between gap-3">
+        <div className="px-5 py-4 border-b border-white/[0.08] flex items-start justify-between gap-3">
           <div>
-            <h2 id="report-modal-title" className="text-base font-semibold text-[#E6EDF5]">
+            <h2 id="report-modal-title" className="font-display text-base font-semibold text-[#F5F7FA]">
               Station Check-In
             </h2>
             <p className="text-xs text-[#8B9DB3] mt-0.5">{station.name}</p>
@@ -142,7 +142,7 @@ export function ReportModal({ station, onClose, onSubmit }: ReportModalProps) {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#10F5A0] text-[#090D12] hover:bg-[#2CF7AD] transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#F5F7FA] text-[#050608] hover:bg-white transition-colors cursor-pointer"
             >
               Submit Report
             </button>
